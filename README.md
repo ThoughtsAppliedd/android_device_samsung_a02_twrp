@@ -1,24 +1,23 @@
-# TWRP device tree draft: Samsung Galaxy A02 (SM-A022F, MT6739)
+Tested and working TWRP 11 device tree for the **Samsung Galaxy A02 (`SM-A022F`)**, verified on firmware `A022FXXS3BWH1` (Android 11, Binary 3 / S3).
 
-Generated from the real device: getprop, kernel.config, lpdump, fstab, by-name, fb0, and the
-stock recovery.img (A022FXXS3BWH1, Android 11). UNTESTED. Expect to iterate on the first boot.
+## Device Specifications
+- **SoC:** MediaTek MT6739 (32-bit `armeabi-v7a`, Linux 4.14.186)
+- **Display:** 720x1600 MTK `fbdev` (stride 2944, `RECOVERY_GRAPHICS_USE_LINELENGTH := true`)
+- **Partition Layout:** Non-A/B, dynamic partitions (`super`), 24 MiB `recovery` partition (`25,165,824` bytes)
+- **Boot Header:** v2, page size 2048, base `0x40000000`, gzip ramdisk + DTB + recovery DTBO
 
-## Facts this tree is built on
-- 32-bit kernel (ARM 4.14.186) + 32-bit userspace (armeabi-v7a, cortex-a53). Not arm64.
-- Android 11, non-A/B, dynamic partitions: super = 4,068,474,880 bytes, group "main" = 4,064,280,576.
-- recovery partition = 25,165,824 bytes. Stock image uses 21,316,112 + AVB footer.
-- boot header v2, page 2048, base 0x40000000. dtb (1 entry) + recovery dtbo (3 entries) are in prebuilt/.
-- Kernel supports gzip ramdisk only.
-- Display = MTK fbdev, 720x1600 visible, stride 2944 (padded rows) -> LINELENGTH flag.
-- USB = musb-hdrc + configfs; stock recovery writes /sys/class/udc/musb-hdrc/device/cmode = 2.
-- vbmeta already has flags = 3 (verification + hashtree disabled).
+## Working Features
+- Display & steady backlight
+- Touchscreen (`NVT-ts`)
+- Permissive SELinux (requires kernel built with `CONFIG_SECURITY_SELINUX_BOOTPARAM_VALUE=1` and `sel_write_enforce` permissive patch)
+- USB ConfigFS (`musb-hdrc`): persistent ADB, MTP (`mtp.gs0`), and userspace `fastbootd`
+- Dynamic partition mapping (`system`, `vendor`, `product`, `odm`), backups, and `.img`/`.zip` flashing
 
-## Build (twrp-11 minimal manifest)
-    mkdir -p device/samsung && cp -r <this folder> device/samsung/a02
-    source build/envsetup.sh && lunch twrp_a02-eng && mka recoveryimage
+## Known Limitations
+- **Encrypted `/data` decryption is disabled:** Samsung's TEEGRIS Keymaster blocks FBE key release once `vbmeta` verification is disabled. Use microSD, `adb sideload`, or disable force-encryption via a Samsung Android 11 multidisabler + **Wipe -> Format Data** (keep `/data` as `f2fs`).
 
-## Things most likely to need tuning on first boot
-1. TARGET_RECOVERY_PIXEL_FORMAT: try RGBX_8888, then BGRA_8888, then RGB_565 (wrong colours = wrong format).
-2. USB: if the PC sees nothing, check `lsusb` while recovery is up; compare with stock recovery behaviour.
-3. Ramdisk size: ~14 MB is available for the ramdisk after kernel + dtb + dtbo.
-4. /data decryption is off on purpose.
+## Build Instructions
+```bash
+source build/envsetup.sh
+lunch twrp_a02-eng
+mka recoveryimage
